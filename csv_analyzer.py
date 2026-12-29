@@ -91,24 +91,24 @@ def _parse_binary_label(val: str) -> Optional[int]:
 
 
 def generate_sample_account_csv() -> str:
-    """Return a realistic 60-row account ledger & balance-sheet sample CSV."""
+    """Return a realistic 60-row INR account ledger & balance-sheet sample CSV."""
     rng = np.random.default_rng(7)
-    lines = ["Date,Account,Description,Category,Debit,Credit,Balance"]
-    balance = 12450.00
+    lines = ["Date,Account,Description,Category,Debit_INR,Credit_INR,Balance_INR"]
+    balance = 245000.00
     merchants = [
-        ("FreshMart Groceries", "groceries", (28, 95)),
-        ("Metro Transit Pass", "transport", (12, 42)),
-        ("Brew & Bean Cafe", "dining", (6, 22)),
-        ("City Electric Utility", "utilities", (75, 140)),
-        ("CloudHost SaaS", "software", (19, 49)),
-        ("Neighborhood Pharmacy", "health", (14, 58)),
+        ("FreshMart Groceries", "groceries", (350, 1800)),
+        ("Metro Transit Pass", "transport", (120, 650)),
+        ("Brew & Bean Cafe", "dining", (180, 750)),
+        ("City Electric Utility", "utilities", (1200, 3400)),
+        ("CloudHost SaaS", "software", (799, 2400)),
+        ("Neighborhood Pharmacy", "health", (220, 1450)),
     ]
 
     anomalies = {
-        14: ("2026-11-15 03:14:00", "Checking-01", "OVERSEAS WIRE KYIV-EXCH", "wire_transfer", 4850.00, 0.0),
-        29: ("2026-11-22 02:41:00", "Corp-Treasury", "UNVERIFIED CRYPTO BRIDGE", "crypto_exchange", 3620.00, 0.0),
-        43: ("2026-11-28 04:08:00", "Checking-01", "DUPLICATE TERMINAL BURST x7", "electronics", 2190.00, 0.0),
-        54: ("2026-12-02 23:55:00", "BalanceSheet-Ops", "OFF-HOURS ASSET ADJUSTMENT", "adjustment", 6400.00, 0.0),
+        14: ("2026-11-15 03:14:00", "Checking-01", "OVERSEAS WIRE KYIV-EXCH", "wire_transfer", 185000.00, 0.0),
+        29: ("2026-11-22 02:41:00", "Corp-Treasury", "UNVERIFIED CRYPTO BRIDGE", "crypto_exchange", 142000.00, 0.0),
+        43: ("2026-11-28 04:08:00", "Checking-01", "DUPLICATE TERMINAL BURST x7", "electronics", 94500.00, 0.0),
+        54: ("2026-12-02 23:55:00", "BalanceSheet-Ops", "OFF-HOURS ASSET ADJUSTMENT", "adjustment", 265000.00, 0.0),
     }
 
     for i in range(60):
@@ -124,7 +124,7 @@ def generate_sample_account_csv() -> str:
             desc = "Acme Payroll Direct Deposit"
             cat = "payroll"
             debit = 0.0
-            credit = 3200.00
+            credit = 85000.00
             balance = round(balance + credit, 2)
         else:
             desc, cat, (lo, hi) = merchants[int(rng.integers(0, len(merchants)))]
