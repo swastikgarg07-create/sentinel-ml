@@ -173,8 +173,8 @@
         <form id="score-form" class="scorer-form">
           <div class="form-grid">
             <label class="field-group">
-              <span class="field-label">Amount ($)</span>
-              <input type="number" id="tx-amount" min="1" max="50000" step="0.5" value="64.50" />
+              <span class="field-label">Amount (₹)</span>
+              <input type="number" id="tx-amount" min="1" max="10000000" step="any" value="650.00" />
             </label>
             <label class="field-group">
               <span class="field-label">Category</span>
@@ -189,19 +189,19 @@
             </label>
             <label class="field-group">
               <span class="field-label">Hour (0–23)</span>
-              <input type="number" id="tx-hour" min="0" max="23.9" step="0.5" value="14" />
+              <input type="number" id="tx-hour" min="0" max="23.99" step="any" value="14" />
             </label>
             <label class="field-group">
               <span class="field-label">Merchant Risk (0–1)</span>
-              <input type="number" id="tx-merchant-risk" min="0" max="1" step="0.01" value="0.14" />
+              <input type="number" id="tx-merchant-risk" min="0" max="1" step="any" value="0.14" />
             </label>
             <label class="field-group">
               <span class="field-label">Home Distance (km)</span>
-              <input type="number" id="tx-distance" min="0" max="20000" step="1" value="4" />
+              <input type="number" id="tx-distance" min="0" max="25000" step="any" value="4" />
             </label>
             <label class="field-group">
               <span class="field-label">1h Velocity</span>
-              <input type="number" id="tx-velocity" min="0" max="50" step="1" value="1" />
+              <input type="number" id="tx-velocity" min="0" max="500" step="1" value="1" />
             </label>
           </div>
 
