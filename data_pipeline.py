@@ -45,11 +45,11 @@ def generate_transactions(n_samples: int = 6000, fraud_rate: float = 0.025, seed
     records: List[Dict] = []
     labels = np.concatenate([np.zeros(n_normal, dtype=np.int64), np.ones(n_fraud, dtype=np.int64)])
 
-    # Normal transactions
+    # Normal transactions (INR scale)
     for _ in range(n_normal):
         cat = rng.choice(["groceries", "dining", "utilities", "electronics", "travel"], p=[0.32, 0.28, 0.22, 0.12, 0.06])
-        base_amt = {"groceries": 48.0, "dining": 42.0, "utilities": 95.0, "electronics": 220.0, "travel": 310.0}[cat]
-        amount = float(np.clip(rng.lognormal(mean=np.log(base_amt), sigma=0.55), 3.0, 2200.0))
+        base_amt = {"groceries": 650.0, "dining": 550.0, "utilities": 1400.0, "electronics": 4200.0, "travel": 6500.0}[cat]
+        amount = float(np.clip(rng.lognormal(mean=np.log(base_amt), sigma=0.55), 50.0, 28000.0))
         hour = int(rng.choice(np.arange(7, 23)))
         merchant_risk = float(np.clip(rng.beta(1.8, 9.5), 0.01, 0.75))
         dist = float(np.clip(rng.exponential(scale=14.0), 0.2, 180.0))
@@ -72,7 +72,7 @@ def generate_transactions(n_samples: int = 6000, fraud_rate: float = 0.025, seed
         attack_type = rng.choice(["card_testing", "account_takeover", "geo_velocity"])
         if attack_type == "card_testing":
             cat = rng.choice(["electronics", "crypto_exchange"])
-            amount = float(rng.uniform(450.0, 4800.0))
+            amount = float(rng.uniform(18000.0, 140000.0))
             hour = int(rng.choice([0, 1, 2, 3, 4, 23]))
             merchant_risk = float(np.clip(rng.beta(5.0, 2.2), 0.35, 0.99))
             dist = float(rng.uniform(80.0, 2400.0))
@@ -81,7 +81,7 @@ def generate_transactions(n_samples: int = 6000, fraud_rate: float = 0.025, seed
             intl_flag = int(rng.random() < 0.72)
         elif attack_type == "account_takeover":
             cat = rng.choice(["crypto_exchange", "travel", "electronics"])
-            amount = float(rng.uniform(700.0, 6200.0))
+            amount = float(rng.uniform(35000.0, 480000.0))
             hour = int(rng.integers(0, 24))
             merchant_risk = float(np.clip(rng.beta(4.5, 2.5), 0.30, 0.98))
             dist = float(rng.uniform(150.0, 4500.0))
@@ -90,7 +90,7 @@ def generate_transactions(n_samples: int = 6000, fraud_rate: float = 0.025, seed
             intl_flag = int(rng.random() < 0.85)
         else:
             cat = rng.choice(["travel", "dining", "electronics"])
-            amount = float(rng.uniform(180.0, 2600.0))
+            amount = float(rng.uniform(12000.0, 180000.0))
             hour = int(rng.choice([1, 2, 3, 4, 5, 22, 23]))
             merchant_risk = float(np.clip(rng.beta(3.5, 3.0), 0.25, 0.95))
             dist = float(rng.uniform(600.0, 7000.0))
