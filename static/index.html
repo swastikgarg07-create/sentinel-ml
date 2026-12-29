@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel — Fraud &amp; Account Anomaly Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Ultra-Minimal Apple Pro Obsidian Top Bar (44px) -->
+  <header class="pro-bar">
+    <div class="bar-left">
+      <svg class="brand-mark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path d="M12 2L20 6v6c0 5.25-3.4 9.74-8 11-4.6-1.26-8-5.75-8-11V6l8-4z" />
+        <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+      </svg>
+      <span class="brand-name">Sentinel</span>
+      <span class="status-dot" id="status-dot"></span>
+      <span class="bar-meta" id="engine-status">Connecting…</span>
+    </div>
+
+    <div class="bar-right">
+      <span class="status-pill" id="csv-badge">No CSV loaded</span>
+      <button type="button" id="export-csv-btn" class="bar-btn" disabled>Export CSV</button>
+      <button type="button" id="retrain-btn" class="bar-btn primary">Retrain</button>
+    </div>
+  </header>
+
+  <!-- Mobile Studio Switcher (<= 960px) -->
+  <nav class="mobile-tabs" aria-label="Studio Panels">
+    <button type="button" class="m-tab" data-panel-tab="sources">Data</button>
+    <button type="button" class="m-tab active" data-panel-tab="workspace">Scanner</button>
+    <button type="button" class="m-tab" data-panel-tab="metrics">Inspector</button>
+  </nav>
+
+  <!-- macOS Pro 3-Pane Workspace -->
+  <main class="workspace">
+    <!-- Left Sidebar: Account CSV & Synthetic Training -->
+    <aside class="pane pane-sources" data-panel="sources" aria-label="Data Sources and Configuration">
+      <div class="pane-head">
+        <h2>Data Sources</h2>
+        <span class="pane-hint" id="stat-features">—</span>
+      </div>
+
+      <div class="seg-control" role="tablist">
+        <button type="button" class="seg-btn active" data-src-tab="csv">Account CSV</button>
+        <button type="button" class="seg-btn" data-src-tab="synthetic">Synthetic Sim</button>
+      </div>
+
+      <!-- Tab: Account History / Balance Sheet CSV -->
+      <div id="tab-csv" class="src-pane">
+        <div id="csv-dropzone" class="dropzone" tabindex="0">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="drop-title">Drop bank statement or balance sheet CSV</span>
+          <span class="small-note">Supports Date, Amount/Debit/Credit, Balance, Category, Description</span>
+          <input type="file" id="csv-file-input" accept=".csv,text/csv" hidden />
+        </div>
+
+        <div class="btn-pair">
+          <button type="button" id="sample-csv-btn" class="pro-btn">Load Sample Ledger</button>
+          <button type="button" id="download-sample-btn" class="pro-btn">Download Sample</button>
+        </div>
+
+        <div class="mini-grid">
+          <label class="field-group">
+            <span class="field-label">Expected Anomalies (%)</span>
+            <input type="number" id="csv-contamination" min="1" max="25" step="1" value="7" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">PyTorch Epochs</span>
+            <input type="number" id="csv-epochs" min="5" max="80" step="1" value="28" />
+          </label>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="csv-paste-input">Or Paste CSV Rows</label>
+          <textarea id="csv-paste-input" rows="4" placeholder="Date,Description,Debit,Credit,Balance&#10;2026-11-12,Coffee,6.50,0,4120.00"></textarea>
+        </div>
+        <button type="button" id="analyze-csv-btn" class="pro-btn primary full-w">Scan Account CSV</button>
+
+        <div id="csv-col-chips" class="chip-wrap"></div>
+      </div>
+
+      <!-- Tab: Synthetic Benchmark Config -->
+      <div id="tab-synthetic" class="src-pane" hidden>
+        <div class="mini-grid">
+          <label class="field-group">
+            <span class="field-label">Samples</span>
+            <input type="number" id="cfg-samples" min="1000" max="20000" step="500" value="6000" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">Fraud Rate (%)</span>
+            <input type="number" id="cfg-fraud-rate" min="0.5" max="20" step="0.5" value="2.5" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">AE Epochs</span>
+            <input type="number" id="cfg-epochs" min="5" max="80" step="1" value="28" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">Seed</span>
+            <input type="number" id="cfg-seed" min="0" max="99999" step="1" value="42" />
+          </label>
+        </div>
+        <button type="button" id="train-syn-btn" class="pro-btn primary full-w">Train Synthetic Pipeline</button>
+
+        <div class="divider"></div>
+        <div class="metrics-grid compact-kpis">
+          <div class="metric-cell"><span>Train / Val / Test</span><strong class="mono" id="stat-split">—</strong></div>
+          <div class="metric-cell"><span>Fraud Share</span><strong class="mono" id="stat-fraud-rate">—</strong></div>
+          <div class="metric-cell full-span"><span>Best Benchmark PR-AUC</span><strong id="stat-winner">—</strong></div>
+        </div>
+      </div>
+
+      <!-- Pinned Threshold Control -->
+      <div class="threshold-dock">
+        <div class="dock-head">
+          <span class="field-label">Decision Threshold</span>
+          <span class="mono threshold-pill" id="threshold-value">0.50</span>
+        </div>
+        <input type="range" id="threshold-slider" min="0.05" max="0.95" step="0.01" value="0.50" />
+        <button type="button" id="use-optimal-btn" class="pro-btn full-w">Apply AE Optimal F1</button>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Account Ledger Anomaly Scanner & Live Transaction Scorer -->
+    <section class="pane pane-sim is-mobile-active" data-panel="workspace" aria-label="Anomaly Workspace">
+      <div class="pane-head sim-head">
+        <div>
+          <h1 id="stage-heading">Account &amp; Transaction Scanner</h1>
+          <span class="pane-hint" id="stage-subtitle">IsolationForest + PyTorch Autoencoder Reconstruction</span>
+        </div>
+        <div class="seg-control compact">
+          <button type="button" class="seg-btn active" data-view="ledger">CSV Ledger Scan</button>
+          <button type="button" class="seg-btn" data-view="scorer">Single Txn Scorer</button>
+        </div>
+      </div>
+
+      <!-- Center View 1: Uploaded CSV / Account History Anomaly Scanner -->
+      <div id="view-ledger" class="view-pane is-visible">
+        <div class="ledger-kpis" id="ledger-kpis">
+          <div class="metric-cell"><span>Rows Scanned</span><strong class="mono" id="csv-row-count">0</strong></div>
+          <div class="metric-cell"><span>Flagged Anomalies</span><strong class="mono flagged-num" id="csv-flagged-count">0</strong></div>
+          <div class="metric-cell"><span>Anomaly Rate</span><strong class="mono" id="csv-flagged-pct">0%</strong></div>
+          <div class="metric-cell"><span>Peak Risk Score</span><strong class="mono" id="csv-max-score">—</strong></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="filter-pills">
+            <button type="button" id="filter-all-btn" class="pill-btn active">All Rows</button>
+            <button type="button" id="filter-flagged-btn" class="pill-btn">Flagged Only</button>
+          </div>
+          <input type="search" id="ledger-search" class="search-input" placeholder="Filter merchant, account, reason…" />
+        </div>
+
+        <div id="ledger-rows" class="flat-stream">
+          <div class="empty-state">
+            <p>Upload your bank statement or balance sheet CSV on the left, or click <strong>Load Sample Ledger</strong> to test anomaly scoring immediately.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center View 2: Interactive Single Transaction Scorer -->
+      <div id="view-scorer" class="view-pane" hidden>
+        <div class="preset-row">
+          <span class="pane-hint">Presets:</span>
+          <button type="button" class="pill-btn" id="preset-normal-btn">Normal Local</button>
+          <button type="button" class="pill-btn" id="preset-travel-btn">Overseas Burst</button>
+          <button type="button" class="pill-btn danger-soft" id="preset-fraud-btn">High-Risk Fraud</button>
+        </div>
+
+        <form id="score-form" class="scorer-form">
+          <div class="form-grid">
+            <label class="field-group">
+              <span class="field-label">Amount ($)</span>
+              <input type="number" id="tx-amount" min="1" max="50000" step="0.5" value="64.50" />
+            </label>
+            <label class="field-group">
+              <span class="field-label">Category</span>
+              <select id="tx-category">
+                <option value="groceries">groceries</option>
+                <option value="dining">dining</option>
+                <option value="utilities">utilities</option>
+                <option value="electronics">electronics</option>
+                <option value="travel">travel</option>
+                <option value="crypto_exchange">crypto_exchange</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span class="field-label">Hour (0–23)</span>
+              <input type="number" id="tx-hour" min="0" max="23.9" step="0.5" value="14" />
+            </label>
+            <label class="field-group">
+              <span class="field-label">Merchant Risk (0–1)</span>
+              <input type="number" id="tx-merchant-risk" min="0" max="1" step="0.01" value="0.14" />
+            </label>
+            <label class="field-group">
+              <span class="field-label">Home Distance (km)</span>
+              <input type="number" id="tx-distance" min="0" max="20000" step="1" value="4" />
+            </label>
+            <label class="field-group">
+              <span class="field-label">1h Velocity</span>
+              <input type="number" id="tx-velocity" min="0" max="50" step="1" value="1" />
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div class="checks">
+              <label class="check-field"><input type="checkbox" id="tx-device-mismatch" /> Unrecognized Device</label>
+              <label class="check-field"><input type="checkbox" id="tx-intl" /> International Terminal</label>
+            </div>
+            <button type="submit" class="pro-btn primary" id="score-btn">Score Transaction</button>
+          </div>
+        </form>
+
+        <div class="score-card" id="score-result">
+          <div class="verdict-row">
+            <div>
+              <span class="field-label">Ensemble Verdict</span>
+              <div class="verdict-line">
+                <span class="verdict-badge" id="score-verdict-badge">—</span>
+                <span class="mono verdict-ensemble" id="score-ensemble">Ensemble: —</span>
+              </div>
+            </div>
+            <div class="mse-box">
+              <span class="field-label">PyTorch Raw MSE</span>
+              <strong class="mono" id="score-raw-mse">—</strong>
+            </div>
+          </div>
+
+          <div class="score-bars">
+            <div class="bar-item">
+              <div class="bar-meta"><span>LogisticRegression</span><span class="mono" id="score-logreg-val">—</span></div>
+              <div class="bar-track"><div class="bar-fill bar-blue" id="score-logreg-bar"></div></div>
+            </div>
+            <div class="bar-item">
+              <div class="bar-meta"><span>IsolationForest</span><span class="mono" id="score-iso-val">—</span></div>
+              <div class="bar-track"><div class="bar-fill bar-green" id="score-iso-bar"></div></div>
+            </div>
+            <div class="bar-item">
+              <div class="bar-meta"><span>PyTorch Autoencoder</span><span class="mono" id="score-torch-val">—</span></div>
+              <div class="bar-track"><div class="bar-fill bar-purple" id="score-torch-bar"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Inspector: Model Benchmarks, PyTorch MSE Chart & Confusion Matrix -->
+    <aside class="pane pane-metrics" data-panel="metrics" aria-label="ML Inspector">
+      <div class="pane-head">
+        <h2>ML Inspector</h2>
+        <span class="mono badge-soft" id="loss-summary">—</span>
+      </div>
+
+      <div id="benchmark-cards" class="bench-stack"></div>
+
+      <div>
+        <div class="pane-head" style="margin-bottom: 6px;">
+          <span class="field-label" style="margin: 0;">PyTorch Reconstruction Loss</span>
+          <span class="pane-hint mono" id="loss-footer">Epoch 1</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="loss-svg" viewBox="0 0 360 150" preserveAspectRatio="none" aria-label="PyTorch MSE loss curve"></svg>
+        </div>
+      </div>
+
+      <div>
+        <span class="field-label">Confusion Matrix</span>
+        <div class="cm-tabs" id="cm-model-tabs">
+          <button type="button" class="pill-btn active" data-model="pytorch_ae">PyTorch AE</button>
+          <button type="button" class="pill-btn" data-model="isoforest">IsoForest</button>
+          <button type="button" class="pill-btn" data-model="logreg">LogReg</button>
+        </div>
+
+        <div class="metrics-grid" style="margin-top: 8px;">
+          <div class="metric-cell cm-good"><span>True Neg (TN)</span><strong class="mono" id="cm-tn">—</strong></div>
+          <div class="metric-cell cm-warn"><span>False Pos (FP)</span><strong class="mono" id="cm-fp">—</strong></div>
+          <div class="metric-cell cm-bad"><span>False Neg (FN)</span><strong class="mono" id="cm-fn">—</strong></div>
+          <div class="metric-cell cm-good"><span>True Pos (TP)</span><strong class="mono" id="cm-tp">—</strong></div>
+        </div>
+        <p class="mono cm-rates" id="cm-rates">Precision: — · Recall: — · F1: —</p>
+      </div>
+    </aside>
+  </main>
+
+  <script defer src="/static/app.js"></script>
+</body>
+</html>
