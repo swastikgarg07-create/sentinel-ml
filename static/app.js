@@ -478,7 +478,7 @@
 
   function applyPreset(preset) {
     if (preset === 'normal') {
-      els.txAmount.value = '48.00';
+      els.txAmount.value = '650.00';
       els.txCategory.value = 'groceries';
       els.txHour.value = '13.5';
       els.txMerchantRisk.value = '0.10';
@@ -487,7 +487,7 @@
       els.txDeviceMismatch.checked = false;
       els.txIntl.checked = false;
     } else if (preset === 'travel') {
-      els.txAmount.value = '620.00';
+      els.txAmount.value = '28500.00';
       els.txCategory.value = 'electronics';
       els.txHour.value = '22';
       els.txMerchantRisk.value = '0.42';
@@ -496,7 +496,7 @@
       els.txDeviceMismatch.checked = false;
       els.txIntl.checked = true;
     } else if (preset === 'fraud') {
-      els.txAmount.value = '2850.00';
+      els.txAmount.value = '185000.00';
       els.txCategory.value = 'crypto_exchange';
       els.txHour.value = '3';
       els.txMerchantRisk.value = '0.92';
