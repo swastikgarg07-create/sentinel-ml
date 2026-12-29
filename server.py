@@ -46,11 +46,11 @@ class CsvAnalyzeRequest(BaseModel):
 
 
 class TransactionInput(BaseModel):
-    amount: float = Field(default=64.50, ge=0.01, le=100000.0)
+    amount: float = Field(default=64.50, ge=0.01, le=10_000_000.0)
     hour_of_day: float = Field(default=14.0, ge=0.0, le=23.99)
     merchant_risk: float = Field(default=0.14, ge=0.0, le=1.0)
     distance_from_home_km: float = Field(default=4.2, ge=0.0, le=25000.0)
-    velocity_1h: int = Field(default=1, ge=0, le=100)
+    velocity_1h: int = Field(default=1, ge=0, le=500)
     device_mismatch: int = Field(default=0, ge=0, le=1)
     intl_flag: int = Field(default=0, ge=0, le=1)
     category: Literal[
