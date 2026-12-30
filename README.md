@@ -75,10 +75,13 @@ Open **`http://127.0.0.1:8091`** in your browser.
 
 ## Deploying Sentinel Online
 
-Because Sentinel executes real **PyTorch** and **Scikit-learn** inference in Python (not static HTML/JS alone), deploy it to any Python web host such as **Render** or **Railway**:
+Because Sentinel executes real **PyTorch** and **Scikit-learn** inference in Python (not static HTML/JS alone, unlike Netlify Drop sites), deploy it to a Python web host such as **Render** or **Railway**:
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/swastikgarg07-create/sentinel-ml)
+
+Or configure manually:
 1. Connect **`swastikgarg07-create/sentinel-ml`** to a new Web Service.
-2. **Build Command:** `pip install -r requirements.txt`
+2. **Build Command:** `pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt`
 3. **Start Command:** `uvicorn server:app --host 0.0.0.0 --port $PORT`
 
 ---
