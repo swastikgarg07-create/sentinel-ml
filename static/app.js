@@ -1,6 +1,18 @@
 (() => {
   'use strict';
 
+  const LAKH = 100000;
+  const FIFTY_LAKH = 5000000;
+  const CRORE = 10000000;
+  const PAGE_STEP = 60;
+  const GAUGE_ARC_LEN = 270.18;
+
+  const inrFormatter = new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 2,
+  });
+
   const state = {
     benchmark: null,
     csvResult: null,
@@ -10,25 +22,34 @@
     activeView: 'ledger',
     ledgerFilter: 'all',
     searchQuery: '',
+    visibleLimit: PAGE_STEP,
+    expandedRowNum: null,
     lastCsvPayload: null,
+    lossHistory: [],
   };
 
   const els = {
     statusDot: document.getElementById('status-dot'),
     engineStatus: document.getElementById('engine-status'),
+    navPills: document.querySelectorAll('[data-nav]'),
     csvBadge: document.getElementById('csv-badge'),
     exportCsvBtn: document.getElementById('export-csv-btn'),
     retrainBtn: document.getElementById('retrain-btn'),
-    panelTabs: document.querySelectorAll('[data-panel-tab]'),
-    panels: document.querySelectorAll('[data-panel]'),
-    srcTabs: document.querySelectorAll('[data-src-tab]'),
-    tabCsv: document.getElementById('tab-csv'),
-    tabSynthetic: document.getElementById('tab-synthetic'),
-    viewTabs: document.querySelectorAll('[data-view]'),
-    viewLedger: document.getElementById('view-ledger'),
-    viewScorer: document.getElementById('view-scorer'),
+
     stageHeading: document.getElementById('stage-heading'),
     stageSubtitle: document.getElementById('stage-subtitle'),
+    thresholdSlider: document.getElementById('threshold-slider'),
+    thresholdValue: document.getElementById('threshold-value'),
+    thresholdImpact: document.getElementById('threshold-impact'),
+    useOptimalBtn: document.getElementById('use-optimal-btn'),
+    statWinner: document.getElementById('stat-winner'),
+    statFeatures: document.getElementById('stat-features'),
+
+    viewLedger: document.getElementById('view-ledger'),
+    viewScorer: document.getElementById('view-scorer'),
+    viewLab: document.getElementById('view-lab'),
+    viewSim: document.getElementById('view-sim'),
+
     csvDropzone: document.getElementById('csv-dropzone'),
     csvFileInput: document.getElementById('csv-file-input'),
     sampleCsvBtn: document.getElementById('sample-csv-btn'),
@@ -38,29 +59,29 @@
     csvPasteInput: document.getElementById('csv-paste-input'),
     analyzeCsvBtn: document.getElementById('analyze-csv-btn'),
     csvColChips: document.getElementById('csv-col-chips'),
-    cfgSamples: document.getElementById('cfg-samples'),
-    cfgFraudRate: document.getElementById('cfg-fraud-rate'),
-    cfgEpochs: document.getElementById('cfg-epochs'),
-    cfgSeed: document.getElementById('cfg-seed'),
-    trainSynBtn: document.getElementById('train-syn-btn'),
-    statSplit: document.getElementById('stat-split'),
-    statFraudRate: document.getElementById('stat-fraud-rate'),
-    statFeatures: document.getElementById('stat-features'),
-    statWinner: document.getElementById('stat-winner'),
-    thresholdSlider: document.getElementById('threshold-slider'),
-    thresholdValue: document.getElementById('threshold-value'),
-    useOptimalBtn: document.getElementById('use-optimal-btn'),
+
     csvRowCount: document.getElementById('csv-row-count'),
     csvFlaggedCount: document.getElementById('csv-flagged-count'),
     csvFlaggedPct: document.getElementById('csv-flagged-pct'),
     csvMaxScore: document.getElementById('csv-max-score'),
+    csvHighvalCount: document.getElementById('csv-highval-count'),
+
     filterAllBtn: document.getElementById('filter-all-btn'),
     filterFlaggedBtn: document.getElementById('filter-flagged-btn'),
+    filterHighvalBtn: document.getElementById('filter-highval-btn'),
+    ledgerCountInfo: document.getElementById('ledger-count-info'),
     ledgerSearch: document.getElementById('ledger-search'),
     ledgerRows: document.getElementById('ledger-rows'),
+    ledgerFooter: document.getElementById('ledger-footer'),
+    ledgerLoadMore: document.getElementById('ledger-load-more'),
+
     presetNormalBtn: document.getElementById('preset-normal-btn'),
     presetTravelBtn: document.getElementById('preset-travel-btn'),
     presetFraudBtn: document.getElementById('preset-fraud-btn'),
+    presetLakh50Btn: document.getElementById('preset-lakh50-btn'),
+    amountChips: document.getElementById('amount-chips'),
+    txAmountInr: document.getElementById('tx-amount-inr'),
+
     scoreForm: document.getElementById('score-form'),
     scoreBtn: document.getElementById('score-btn'),
     txAmount: document.getElementById('tx-amount'),
@@ -71,7 +92,10 @@
     txVelocity: document.getElementById('tx-velocity'),
     txDeviceMismatch: document.getElementById('tx-device-mismatch'),
     txIntl: document.getElementById('tx-intl'),
+
     scoreVerdictBadge: document.getElementById('score-verdict-badge'),
+    scoreGaugeArc: document.getElementById('score-gauge-arc'),
+    scoreGaugePct: document.getElementById('score-gauge-pct'),
     scoreEnsemble: document.getElementById('score-ensemble'),
     scoreRawMse: document.getElementById('score-raw-mse'),
     scoreLogregVal: document.getElementById('score-logreg-val'),
@@ -80,16 +104,33 @@
     scoreIsoBar: document.getElementById('score-iso-bar'),
     scoreTorchVal: document.getElementById('score-torch-val'),
     scoreTorchBar: document.getElementById('score-torch-bar'),
+
     benchmarkCards: document.getElementById('benchmark-cards'),
     lossSvg: document.getElementById('loss-svg'),
     lossSummary: document.getElementById('loss-summary'),
     lossFooter: document.getElementById('loss-footer'),
+    lossTooltip: document.getElementById('loss-tooltip'),
     cmModelTabs: document.getElementById('cm-model-tabs'),
     cmTn: document.getElementById('cm-tn'),
     cmFp: document.getElementById('cm-fp'),
     cmFn: document.getElementById('cm-fn'),
     cmTp: document.getElementById('cm-tp'),
     cmRates: document.getElementById('cm-rates'),
+
+    cfgSamples: document.getElementById('cfg-samples'),
+    cfgFraudRate: document.getElementById('cfg-fraud-rate'),
+    cfgEpochs: document.getElementById('cfg-epochs'),
+    cfgSeed: document.getElementById('cfg-seed'),
+    trainSynBtn: document.getElementById('train-syn-btn'),
+    statSplit: document.getElementById('stat-split'),
+    statFraudRate: document.getElementById('stat-fraud-rate'),
+  };
+
+  const sectionMap = {
+    ledger: els.viewLedger,
+    scorer: els.viewScorer,
+    lab: els.viewLab,
+    sim: els.viewSim,
   };
 
   function esc(val) {
@@ -100,64 +141,182 @@
       .replace(/"/g, '&quot;');
   }
 
+  function formatINR(num) {
+    if (!Number.isFinite(num)) return '—';
+    return inrFormatter.format(num);
+  }
+
+  function formatIndianScale(num) {
+    if (!Number.isFinite(num)) return '';
+    if (num >= CRORE) return `${(num / CRORE).toFixed(2)} Cr`;
+    if (num >= LAKH) return `${(num / LAKH).toFixed(2)} Lakh`;
+    return '';
+  }
+
+  function parseNumericVal(rawVal) {
+    if (rawVal === null || rawVal === undefined) return NaN;
+    const cleaned = String(rawVal).replace(/[₹$€£,\s]/g, '');
+    if (!cleaned) return NaN;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : NaN;
+  }
+
+  function extractRowMonetaryMax(row) {
+    const raw = row.raw || {};
+    let maxVal = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (/amount|debit|credit|inr|value|transfer|wire|balance/i.test(k)) {
+        const n = Math.abs(parseNumericVal(v));
+        if (Number.isFinite(n) && n > maxVal) maxVal = n;
+      }
+    }
+    return maxVal;
+  }
+
+  function updateAmountReadout() {
+    const val = Number(els.txAmount.value);
+    if (!Number.isFinite(val) || val <= 0) {
+      els.txAmountInr.textContent = '₹0.00';
+      return;
+    }
+    const scale = formatIndianScale(val);
+    els.txAmountInr.textContent = scale ? `${formatINR(val)} (${scale})` : formatINR(val);
+  }
+
   function setStatus(text, mode = 'busy') {
     els.engineStatus.textContent = text;
     els.statusDot.className = 'status-dot' + (mode === 'ready' ? ' ready' : mode === 'error' ? ' error' : '');
   }
 
   function switchView(view) {
+    if (!sectionMap[view]) return;
     state.activeView = view;
-    els.viewTabs.forEach((b) => b.classList.toggle('active', b.dataset.view === view));
-    els.viewLedger.hidden = view !== 'ledger';
-    els.viewScorer.hidden = view !== 'scorer';
+
+    els.navPills.forEach((btn) => {
+      const isActive = btn.dataset.nav === view;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+
+    Object.entries(sectionMap).forEach(([key, sec]) => {
+      const active = key === view;
+      sec.hidden = !active;
+      if (active) {
+        sec.style.animation = 'none';
+        void sec.offsetWidth;
+        sec.style.animation = '';
+      }
+    });
+
     if (view === 'ledger') {
       els.stageHeading.textContent = state.csvResult ? state.csvResult.filename : 'Account & Balance Sheet Scanner';
-      els.stageSubtitle.textContent = 'IsolationForest + PyTorch Autoencoder Reconstruction';
-    } else {
+      els.stageSubtitle.textContent = 'IsolationForest + PyTorch Autoencoder Reconstruction across Indian Rupee ledgers and ₹50L+ transfers';
+    } else if (view === 'scorer') {
       els.stageHeading.textContent = 'Live Transaction Scorer';
-      els.stageSubtitle.textContent = 'Test single transactions across Scikit-learn and PyTorch';
+      els.stageSubtitle.textContent = 'Real-time ensemble risk scoring across Scikit-learn and PyTorch up to ₹1,00,00,000 (₹1 Cr)';
+    } else if (view === 'lab') {
+      els.stageHeading.textContent = 'Model Lab & Telemetry';
+      els.stageSubtitle.textContent = 'PR-AUC benchmarks, PyTorch Autoencoder MSE convergence, and threshold confusion matrix';
+    } else {
+      els.stageHeading.textContent = 'Synthetic Simulation & Pipeline';
+      els.stageSubtitle.textContent = 'Configure leak-free stratified transaction generation and retrain all 3 detectors';
+    }
+  }
+
+  function updateThresholdImpact() {
+    if (state.csvResult) {
+      const thresh = state.threshold;
+      const flaggedAtThresh = state.csvResult.rows.filter(
+        (r) => r.ensemble_score >= thresh || r.torch_score >= thresh
+      ).length;
+      const opt = state.aeOptimalThreshold;
+      const flaggedAtOpt = state.csvResult.rows.filter(
+        (r) => r.ensemble_score >= opt || r.torch_score >= opt
+      ).length;
+      const diff = flaggedAtThresh - flaggedAtOpt;
+      const diffText = diff === 0 ? 'matches AE optimal' : `${diff > 0 ? '+' : ''}${diff} vs AE optimal (${opt.toFixed(2)})`;
+      els.thresholdImpact.textContent = `${flaggedAtThresh} flagged (${diffText})`;
+    } else {
+      els.thresholdImpact.textContent = `AE Optimal F1: ${state.aeOptimalThreshold.toFixed(2)} · Synced across all views`;
     }
   }
 
   function renderLossCurve(training) {
     const history = training?.loss_history || [];
+    state.lossHistory = history;
     if (!history.length) return;
 
-    const w = 360;
-    const h = 150;
-    const padX = 14;
-    const padY = 14;
+    const w = 540;
+    const h = 220;
+    const padL = 52;
+    const padR = 18;
+    const padT = 16;
+    const padB = 30;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
     const minLoss = Math.min(...history);
     const maxLoss = Math.max(...history);
     const span = Math.max(maxLoss - minLoss, 1e-6);
 
     const pts = history.map((val, idx) => {
-      const x = padX + (idx / Math.max(history.length - 1, 1)) * (w - padX * 2);
-      const y = h - padY - ((val - minLoss) / span) * (h - padY * 2);
-      return [x, y];
+      const x = padL + (idx / Math.max(history.length - 1, 1)) * plotW;
+      const y = padT + plotH - ((val - minLoss) / span) * plotH;
+      return { x, y, epoch: idx + 1, val };
     });
 
-    const linePoints = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const linePoints = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
     const areaPath =
-      `M ${pts[0][0].toFixed(1)},${h - padY} ` +
-      pts.map(([x, y]) => `L ${x.toFixed(1)},${y.toFixed(1)}`).join(' ') +
-      ` L ${pts[pts.length - 1][0].toFixed(1)},${h - padY} Z`;
+      `M ${pts[0].x.toFixed(1)},${padT + plotH} ` +
+      pts.map((p) => `L ${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') +
+      ` L ${pts[pts.length - 1].x.toFixed(1)},${padT + plotH} Z`;
+
+    const yTicks = [0, 0.5, 1].map((t) => {
+      const v = minLoss + t * span;
+      const y = padT + plotH - t * plotH;
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="rgba(15,23,42,0.08)" stroke-dasharray="3 3"/>
+        <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#6e6e73" font-size="10.5" font-family="ui-monospace, monospace">${v.toFixed(3)}</text>
+      `;
+    }).join('');
+
+    const midEpoch = Math.max(1, Math.round(history.length / 2));
+    const xTicks = [
+      { idx: 0, label: 'Ep 1' },
+      { idx: Math.min(history.length - 1, midEpoch - 1), label: `Ep ${midEpoch}` },
+      { idx: history.length - 1, label: `Ep ${history.length}` },
+    ]
+      .filter((t, i, arr) => i === arr.findIndex((o) => o.idx === t.idx))
+      .map((t) => {
+        const p = pts[t.idx];
+        return `<text x="${p.x.toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#6e6e73" font-size="10.5" font-family="ui-monospace, monospace">${t.label}</text>`;
+      })
+      .join('');
+
+    const hoverDots = pts
+      .map(
+        (p) =>
+          `<circle class="loss-hit" data-epoch="${p.epoch}" data-loss="${p.val.toFixed(5)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" fill="transparent" style="cursor:crosshair" />`
+      )
+      .join('');
 
     els.lossSvg.innerHTML = `
       <defs>
         <linearGradient id="lossGrad" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stop-color="#bf5af2" stop-opacity="0.35"/>
-          <stop offset="100%" stop-color="#bf5af2" stop-opacity="0.02"/>
+          <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.26"/>
+          <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.02"/>
         </linearGradient>
       </defs>
-      <line x1="${padX}" y1="${h / 2}" x2="${w - padX}" y2="${h / 2}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 4"/>
+      ${yTicks}
+      ${xTicks}
       <path d="${areaPath}" fill="url(#lossGrad)"/>
-      <polyline points="${linePoints}" fill="none" stroke="#bf5af2" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${pts[0][0].toFixed(1)}" cy="${pts[0][1].toFixed(1)}" r="3" fill="#ffd60a"/>
-      <circle cx="${pts[pts.length - 1][0].toFixed(1)}" cy="${pts[pts.length - 1][1].toFixed(1)}" r="3.5" fill="#30d158"/>
+      <polyline points="${linePoints}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="4" fill="#d97706" stroke="#ffffff" stroke-width="1.5"/>
+      <circle cx="${pts[pts.length - 1].x.toFixed(1)}" cy="${pts[pts.length - 1].y.toFixed(1)}" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/>
+      ${hoverDots}
     `;
 
-    els.lossSummary.textContent = `${training.initial_loss.toFixed(3)} -> ${training.final_loss.toFixed(3)}`;
+    els.lossSummary.textContent = `${training.initial_loss.toFixed(3)} → ${training.final_loss.toFixed(3)}`;
     els.lossFooter.textContent = `${training.epochs} epochs`;
   }
 
@@ -192,6 +351,7 @@
       .join('');
 
     renderConfusionMatrix();
+    updateThresholdImpact();
   }
 
   function renderConfusionMatrix() {
@@ -204,18 +364,20 @@
     els.cmFn.textContent = cm.fn.toLocaleString();
     els.cmTp.textContent = cm.tp.toLocaleString();
     els.cmRates.textContent =
-      `${model.name} · Prec ${(model.precision * 100).toFixed(1)}% · Rec ${(model.recall * 100).toFixed(1)}% · F1 ${model.f1.toFixed(3)}`;
+      `${model.name} · Precision ${(model.precision * 100).toFixed(1)}% · Recall ${(model.recall * 100).toFixed(1)}% · F1 ${model.f1.toFixed(3)}`;
   }
 
   function renderCsvResults(data) {
     state.csvResult = data;
+    state.visibleLimit = PAGE_STEP;
+    state.expandedRowNum = null;
     els.exportCsvBtn.disabled = false;
-    els.csvBadge.textContent = `${data.summary.flagged_count} flagged / ${data.row_count} rows`;
 
     els.csvRowCount.textContent = data.row_count.toLocaleString();
-    els.csvFlaggedCount.textContent = data.summary.flagged_count.toLocaleString();
-    els.csvFlaggedPct.textContent = `${data.summary.flagged_pct}%`;
     els.csvMaxScore.textContent = `${(data.summary.max_score * 100).toFixed(1)}%`;
+
+    const highValCount = data.rows.filter((r) => extractRowMonetaryMax(r) >= FIFTY_LAKH).length;
+    els.csvHighvalCount.textContent = highValCount.toLocaleString();
 
     const cols = data.detected_columns;
     const chips = [
@@ -224,13 +386,59 @@
       ...cols.categorical.map((c) => `<span class="col-chip mono">cat: ${esc(c)}</span>`),
       ...cols.text.map((c) => `<span class="col-chip mono">txt: ${esc(c)}</span>`),
     ];
+    if (highValCount > 0) {
+      chips.unshift(`<span class="col-chip mono" style="color:var(--blue);border-color:rgba(0,113,227,0.3);">₹50L+: ${highValCount}</span>`);
+    }
     els.csvColChips.innerHTML = chips.join('');
 
     renderLossCurve(data.pytorch_training);
     renderLedgerRows();
+    updateThresholdImpact();
     if (state.activeView === 'ledger') {
       els.stageHeading.textContent = data.filename;
     }
+  }
+
+  function pickLedgerColumns(row) {
+    const raw = row.raw || {};
+    const entries = Object.entries(raw);
+    const findEntry = (re) => entries.find(([k]) => re.test(k));
+
+    const dateEntry = findEntry(/date|time|timestamp/i);
+    const descEntry = findEntry(/desc|merchant|narration|memo|party|payee/i);
+    const acctEntry = findEntry(/account|acct|category|cat|type/i);
+    const debitEntry = findEntry(/debit|outflow|withdrawal|amount/i);
+    const creditEntry = findEntry(/credit|inflow|deposit/i);
+    const balEntry = findEntry(/balance|bal/i);
+
+    let amtVal = NaN;
+    let amtLabel = '';
+    if (debitEntry && parseNumericVal(debitEntry[1]) > 0) {
+      amtVal = parseNumericVal(debitEntry[1]);
+      amtLabel = debitEntry[0];
+    } else if (creditEntry && parseNumericVal(creditEntry[1]) > 0) {
+      amtVal = parseNumericVal(creditEntry[1]);
+      amtLabel = creditEntry[0];
+    } else if (debitEntry) {
+      amtVal = parseNumericVal(debitEntry[1]);
+      amtLabel = debitEntry[0];
+    } else {
+      const firstNum = entries.find(([, v]) => Number.isFinite(parseNumericVal(v)));
+      if (firstNum) {
+        amtVal = parseNumericVal(firstNum[1]);
+        amtLabel = firstNum[0];
+      }
+    }
+
+    const balVal = balEntry ? parseNumericVal(balEntry[1]) : NaN;
+    return {
+      date: dateEntry ? dateEntry[1] : '—',
+      acct: acctEntry ? acctEntry[1] : (entries[0]?.[1] || '—'),
+      desc: descEntry ? descEntry[1] : (entries[1]?.[1] || 'Transaction'),
+      amtVal,
+      amtLabel,
+      balVal,
+    };
   }
 
   function renderLedgerRows() {
@@ -238,54 +446,110 @@
     const q = state.searchQuery.trim().toLowerCase();
     const thresh = state.threshold;
 
+    const flaggedDynamic = state.csvResult.rows.filter(
+      (r) => r.ensemble_score >= thresh || r.torch_score >= thresh
+    ).length;
+    els.csvFlaggedCount.textContent = flaggedDynamic.toLocaleString();
+    els.csvFlaggedPct.textContent = `${((flaggedDynamic / Math.max(1, state.csvResult.row_count)) * 100).toFixed(1)}%`;
+    els.csvBadge.textContent = `${flaggedDynamic} flagged / ${state.csvResult.row_count} rows`;
+
     const visible = state.csvResult.rows.filter((r) => {
       const isFlagged = r.ensemble_score >= thresh || r.torch_score >= thresh;
       if (state.ledgerFilter === 'flagged' && !isFlagged) return false;
+      if (state.ledgerFilter === 'highval' && extractRowMonetaryMax(r) < FIFTY_LAKH) return false;
       if (!q) return true;
       const hay = (JSON.stringify(r.raw) + ' ' + r.reasons.join(' ')).toLowerCase();
       return hay.includes(q);
     });
 
-    const flaggedDynamic = state.csvResult.rows.filter((r) => r.ensemble_score >= thresh || r.torch_score >= thresh).length;
-    els.csvFlaggedCount.textContent = flaggedDynamic.toLocaleString();
-    els.csvFlaggedPct.textContent = `${((flaggedDynamic / Math.max(1, state.csvResult.row_count)) * 100).toFixed(1)}%`;
-    els.csvBadge.textContent = `${flaggedDynamic} flagged / ${state.csvResult.row_count} rows`;
-
     if (!visible.length) {
-      els.ledgerRows.innerHTML = '<div class="empty-state">No rows match the current threshold or search filter.</div>';
+      els.ledgerCountInfo.textContent = '0 matching rows';
+      els.ledgerFooter.hidden = true;
+      els.ledgerRows.innerHTML = '<div class="empty-state">No rows match the current threshold, filter, or search query.</div>';
       return;
     }
 
-    els.ledgerRows.innerHTML = visible
-      .slice(0, 120)
+    const slice = visible.slice(0, state.visibleLimit);
+    els.ledgerCountInfo.textContent = `Showing ${slice.length} of ${visible.length} rows`;
+    els.ledgerFooter.hidden = visible.length <= slice.length;
+    if (!els.ledgerFooter.hidden) {
+      const remaining = visible.length - slice.length;
+      els.ledgerLoadMore.textContent = `Show ${Math.min(PAGE_STEP, remaining)} more (${remaining} remaining)`;
+    }
+
+    const headerHtml = `
+      <div class="ledger-head-row" aria-hidden="true">
+        <span>Status</span>
+        <span>Date &amp; Account</span>
+        <span>Description / Driver</span>
+        <span class="align-right">Amount (₹)</span>
+        <span class="align-right">Balance (₹)</span>
+        <span class="align-right">Ensemble Risk</span>
+      </div>
+    `;
+
+    const rowsHtml = slice
       .map((r) => {
         const isFlagged = r.ensemble_score >= thresh || r.torch_score >= thresh;
-        const fieldsHtml = Object.entries(r.raw)
-          .slice(0, 6)
-          .map(([k, v]) => `<span><strong>${esc(k)}</strong>${esc(v || '—')}</span>`)
+        const isExpanded = state.expandedRowNum === r.row_num;
+        const cols = pickLedgerColumns(r);
+        const maxMon = extractRowMonetaryMax(r);
+        const isFiftyLakhPlus = maxMon >= FIFTY_LAKH;
+        const badgeText = maxMon >= CRORE ? '₹1Cr+' : isFiftyLakhPlus ? '₹50L+' : '';
+
+        const kvHtml = Object.entries(r.raw || {})
+          .map(
+            ([k, v]) => `
+              <div class="drawer-kv">
+                <span>${esc(k)}</span>
+                <strong class="mono">${esc(v || '—')}</strong>
+              </div>
+            `
+          )
           .join('');
+
         const reasonsHtml = r.reasons.length
-          ? `<div class="ledger-reasons">Drivers: ${r.reasons.map(esc).join(' · ')}</div>`
+          ? `<div class="drawer-reasons">Anomaly Drivers: ${r.reasons.map(esc).join(' · ')}</div>`
           : '';
+
         return `
-          <div class="ledger-row ${isFlagged ? 'is-flagged' : ''}">
-            <div class="ledger-top">
-              <div class="ledger-meta">
-                <span class="risk-tag ${isFlagged ? 'flagged' : 'normal'}">${isFlagged ? 'FLAGGED ANOMALY' : 'NORMAL'}</span>
-                <span class="mono">Row #${r.row_num}</span>
+          <div class="ledger-item ${isFlagged ? 'is-flagged' : ''}">
+            <button type="button" class="ledger-row-btn" data-row-num="${r.row_num}" aria-expanded="${isExpanded}">
+              <div class="row-status-col">
+                <span class="risk-tag ${isFlagged ? 'flagged' : 'normal'}">${isFlagged ? 'FLAGGED' : 'NORMAL'}</span>
+                <span class="row-num-label mono">Row #${r.row_num}</span>
               </div>
-              <div class="ledger-meta mono">
-                <span>Risk ${(r.ensemble_score * 100).toFixed(1)}%</span>
-                <span>Iso ${(r.iso_score * 100).toFixed(0)}%</span>
-                <span>AE ${(r.torch_score * 100).toFixed(0)}% (MSE ${r.raw_mse.toFixed(3)})</span>
+              <div>
+                <div class="cell-primary">${esc(cols.acct)}</div>
+                <div class="cell-sub mono">${esc(cols.date)}</div>
               </div>
+              <div>
+                <div class="cell-primary">${esc(cols.desc)}</div>
+                <div class="cell-sub">${esc(r.reasons[0] || 'Within learned normal manifold')}</div>
+              </div>
+              <div class="cell-amount mono">
+                <span class="amt-main">${Number.isFinite(cols.amtVal) ? formatINR(cols.amtVal) : '—'}</span>
+                ${badgeText ? `<span class="badge-lakh">${badgeText}</span>` : `<span class="score-sub">${esc(cols.amtLabel || '')}</span>`}
+              </div>
+              <div class="cell-amount mono">
+                <span class="amt-main">${Number.isFinite(cols.balVal) ? formatINR(cols.balVal) : '—'}</span>
+                <span class="score-sub">MSE ${r.raw_mse.toFixed(3)}</span>
+              </div>
+              <div class="cell-scores mono">
+                <span class="score-main ${isFlagged ? 'is-high' : ''}">${(r.ensemble_score * 100).toFixed(1)}%</span>
+                <span class="score-sub">Iso ${(r.iso_score * 100).toFixed(0)}% · AE ${(r.torch_score * 100).toFixed(0)}%</span>
+              </div>
+            </button>
+            <div class="ledger-drawer" ${isExpanded ? '' : 'hidden'}>
+              <div class="drawer-grid">${kvHtml}</div>
+              ${reasonsHtml}
             </div>
-            <div class="ledger-fields">${fieldsHtml}</div>
-            ${reasonsHtml}
           </div>
         `;
       })
       .join('');
+
+    els.ledgerRows.innerHTML = headerHtml + rowsHtml;
   }
 
   async function analyzeCsv(csvText, filename = 'statement.csv') {
@@ -346,7 +610,15 @@
 
   function exportAnnotatedCsv() {
     if (!state.csvResult) return;
-    const headers = [...state.csvResult.detected_columns.headers, 'ensemble_score', 'isoforest_score', 'pytorch_ae_score', 'pytorch_raw_mse', 'flagged', 'drivers'];
+    const headers = [
+      ...state.csvResult.detected_columns.headers,
+      'ensemble_score',
+      'isoforest_score',
+      'pytorch_ae_score',
+      'pytorch_raw_mse',
+      'flagged',
+      'drivers',
+    ];
     const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [headers.map(escCsv).join(',')];
     for (const r of state.csvResult.rows) {
@@ -361,7 +633,9 @@
           r.raw_mse,
           isFlagged ? 'YES' : 'NO',
           r.reasons.join('; '),
-        ].map(escCsv).join(',')
+        ]
+          .map(escCsv)
+          .join(',')
       );
     }
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -415,6 +689,7 @@
     els.thresholdSlider.value = state.threshold.toFixed(2);
     els.thresholdValue.textContent = state.threshold.toFixed(2);
     renderLedgerRows();
+    updateThresholdImpact();
     try {
       const res = await fetch('/api/benchmark', {
         method: 'POST',
@@ -432,6 +707,7 @@
 
   async function runScore(event) {
     if (event) event.preventDefault();
+    updateAmountReadout();
     els.scoreBtn.disabled = true;
     try {
       const res = await fetch('/api/score', {
@@ -452,11 +728,16 @@
       if (!res.ok) throw new Error(`Score failed (${res.status})`);
       const data = await res.json();
 
+      const tone = data.verdict === 'HIGH_RISK' ? 'high' : data.verdict === 'ELEVATED_ANOMALY' ? 'elevated' : 'normal';
       els.scoreVerdictBadge.textContent = data.verdict.replace('_', ' ');
-      els.scoreVerdictBadge.className = 'verdict-badge ' + (
-        data.verdict === 'HIGH_RISK' ? 'high' : data.verdict === 'ELEVATED_ANOMALY' ? 'elevated' : 'normal'
-      );
-      els.scoreEnsemble.textContent = `Ensemble: ${(data.ensemble_score * 100).toFixed(1)}% (${data.votes_flagged}/3 flagged)`;
+      els.scoreVerdictBadge.className = `verdict-badge ${tone}`;
+
+      const pct = Math.min(100, Math.max(0, data.ensemble_score * 100));
+      els.scoreGaugePct.textContent = `${pct.toFixed(1)}%`;
+      els.scoreGaugeArc.setAttribute('class', `gauge-fill ${tone}`);
+      els.scoreGaugeArc.style.strokeDashoffset = (GAUGE_ARC_LEN * (1 - pct / 100)).toFixed(2);
+
+      els.scoreEnsemble.textContent = `Ensemble: ${pct.toFixed(1)}% (${data.votes_flagged}/3 flagged)`;
       els.scoreRawMse.textContent = data.scores.pytorch_ae.raw_mse.toFixed(4);
 
       const lr = data.scores.logreg;
@@ -504,35 +785,34 @@
       els.txVelocity.value = '9';
       els.txDeviceMismatch.checked = true;
       els.txIntl.checked = true;
+    } else if (preset === 'lakh50') {
+      els.txAmount.value = '5250000.00';
+      els.txCategory.value = 'crypto_exchange';
+      els.txHour.value = '2.5';
+      els.txMerchantRisk.value = '0.88';
+      els.txDistance.value = '2100';
+      els.txVelocity.value = '6';
+      els.txDeviceMismatch.checked = true;
+      els.txIntl.checked = true;
     }
+    updateAmountReadout();
     switchView('scorer');
     runScore();
   }
 
-  // Tab & Panel Switchers
-  els.panelTabs.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.panelTab;
-      els.panelTabs.forEach((b) => b.classList.toggle('active', b === btn));
-      els.panels.forEach((p) => p.classList.toggle('is-mobile-active', p.dataset.panel === target));
-    });
-  });
-
-  els.srcTabs.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.srcTab;
-      els.srcTabs.forEach((b) => b.classList.toggle('active', b === btn));
-      els.tabCsv.hidden = target !== 'csv';
-      els.tabSynthetic.hidden = target !== 'synthetic';
-    });
-  });
-
-  els.viewTabs.forEach((btn) => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  // Navigation Pills
+  els.navPills.forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.nav));
   });
 
   // CSV Dropzone & Paste Actions
   els.csvDropzone.addEventListener('click', () => els.csvFileInput.click());
+  els.csvDropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.csvFileInput.click();
+    }
+  });
   els.csvDropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
     els.csvDropzone.classList.add('is-drag');
@@ -560,20 +840,33 @@
   els.analyzeCsvBtn.addEventListener('click', () => analyzeCsv(els.csvPasteInput.value, 'pasted_ledger.csv'));
   els.exportCsvBtn.addEventListener('click', exportAnnotatedCsv);
 
-  els.filterAllBtn.addEventListener('click', () => {
-    state.ledgerFilter = 'all';
-    els.filterAllBtn.classList.add('active');
-    els.filterFlaggedBtn.classList.remove('active');
+  // Ledger Filtering & Expandable Rows
+  function setLedgerFilter(filterName, activeBtn) {
+    state.ledgerFilter = filterName;
+    state.visibleLimit = PAGE_STEP;
+    [els.filterAllBtn, els.filterFlaggedBtn, els.filterHighvalBtn].forEach((b) =>
+      b.classList.toggle('active', b === activeBtn)
+    );
     renderLedgerRows();
-  });
-  els.filterFlaggedBtn.addEventListener('click', () => {
-    state.ledgerFilter = 'flagged';
-    els.filterFlaggedBtn.classList.add('active');
-    els.filterAllBtn.classList.remove('active');
-    renderLedgerRows();
-  });
+  }
+
+  els.filterAllBtn.addEventListener('click', () => setLedgerFilter('all', els.filterAllBtn));
+  els.filterFlaggedBtn.addEventListener('click', () => setLedgerFilter('flagged', els.filterFlaggedBtn));
+  els.filterHighvalBtn.addEventListener('click', () => setLedgerFilter('highval', els.filterHighvalBtn));
   els.ledgerSearch.addEventListener('input', (e) => {
     state.searchQuery = e.target.value || '';
+    state.visibleLimit = PAGE_STEP;
+    renderLedgerRows();
+  });
+  els.ledgerLoadMore.addEventListener('click', () => {
+    state.visibleLimit += PAGE_STEP;
+    renderLedgerRows();
+  });
+  els.ledgerRows.addEventListener('click', (e) => {
+    const btn = e.target.closest('.ledger-row-btn');
+    if (!btn) return;
+    const rowNum = Number(btn.dataset.rowNum);
+    state.expandedRowNum = state.expandedRowNum === rowNum ? null : rowNum;
     renderLedgerRows();
   });
 
@@ -581,14 +874,25 @@
   els.retrainBtn.addEventListener('click', runTrain);
   els.trainSynBtn.addEventListener('click', runTrain);
   els.scoreForm.addEventListener('submit', runScore);
+  els.txAmount.addEventListener('input', updateAmountReadout);
   els.presetNormalBtn.addEventListener('click', () => applyPreset('normal'));
   els.presetTravelBtn.addEventListener('click', () => applyPreset('travel'));
   els.presetFraudBtn.addEventListener('click', () => applyPreset('fraud'));
+  els.presetLakh50Btn.addEventListener('click', () => applyPreset('lakh50'));
+
+  els.amountChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-amt]');
+    if (!chip) return;
+    els.txAmount.value = chip.dataset.amt;
+    updateAmountReadout();
+    runScore();
+  });
 
   els.thresholdSlider.addEventListener('input', (e) => {
     els.thresholdValue.textContent = Number(e.target.value).toFixed(2);
     state.threshold = Number(e.target.value);
     renderLedgerRows();
+    updateThresholdImpact();
   });
   els.thresholdSlider.addEventListener('change', (e) => updateThreshold(e.target.value));
   els.useOptimalBtn.addEventListener('click', () => updateThreshold(state.aeOptimalThreshold));
@@ -602,5 +906,20 @@
     renderConfusionMatrix();
   });
 
+  // Interactive Loss Curve Hover Tooltip
+  els.lossSvg.addEventListener('mousemove', (e) => {
+    const hit = e.target.closest('.loss-hit');
+    if (!hit) {
+      els.lossTooltip.hidden = true;
+      return;
+    }
+    els.lossTooltip.textContent = `Epoch ${hit.dataset.epoch}: MSE ${hit.dataset.loss}`;
+    els.lossTooltip.hidden = false;
+  });
+  els.lossSvg.addEventListener('mouseleave', () => {
+    els.lossTooltip.hidden = true;
+  });
+
+  updateAmountReadout();
   runTrain();
 })();
